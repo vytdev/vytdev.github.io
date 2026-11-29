@@ -5,8 +5,10 @@ import * as nlp from '../lib/nlp/index.js';
 import * as srUtil from './search-utils.js';
 
 const queryText = util.query['q'];
-const queryTokens = queryText &&
-    nlp.preTokenPipeline.transform(queryText);
+
+let queryTokens = [];
+let queryTokensText;
+
 let stateEl;
 let resultEl;
 let searchResults;
@@ -87,7 +89,7 @@ function makeTextExcerpt(text, terms, span = 140) {
 function renderResultItem(item) {
 
   const docLink = pageInfo.relRoot + item.pageInfo.path
-      + '?h=' + encodeURIComponent(queryText);
+      + '?h=' + encodeURIComponent(queryTokensText);
 
   /* Build the item structure. */
   let res =
@@ -106,7 +108,8 @@ function renderResultItem(item) {
 
   /* Highlight the result. */
   const elem = util.parsePartHTML(res);
-  highlight.highlight(queryText, elem.querySelector('.search-item-about'));
+  highlight.highlight(queryTokensText, elem.querySelector('.search-item-title'));
+  highlight.highlight(queryTokensText, elem.querySelector('.search-item-about'));
 
   /* Try to fetch the html page, asynchronously. */
   util.fetchText(pageInfo.relRoot + item.pageInfo.path)
@@ -120,7 +123,7 @@ function renderResultItem(item) {
       if (contentText) {
         const about = elem.querySelector('.search-item-about');
         about.innerText = contentText;
-        highlight.highlight(queryText, about);
+        highlight.highlight(queryTokensText, about);
       }
     })
       .catch(() => null);
@@ -163,7 +166,10 @@ async function doSearch(query) {
   setStateText('Searching...');
   const startTime = Date.now();
 
-  searchResults = srUtil.query(query);  /* perf heavy task */
+  queryTokens = [];
+  const q = srUtil.createQuery(query, queryTokens);
+  queryTokensText = queryTokens.join(' ');
+  searchResults = srUtil.query(q);  /* perf heavy task */
 
   const elapsed = (Date.now() - startTime) / 1000;
   const numOfMatches = searchResults.length;

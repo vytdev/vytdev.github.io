@@ -6,5 +6,16 @@
 <h1>Search</h1>
 {% include '_layout/searchbar.njk' %}
 <p id="search-state">Search here...</p>
-<div id="search-result"></div>
+
+<div id="search-result">
+  <p>You can try:</p>
+  <ul>
+    <li>Prefix "+" (plus) to ONLY FIND ALL EXACT terms.</li>
+    <li>Prefix "-" (dash) to IGNORE ALL EXACT terms.</li>
+    <li>Search ONLY docs WITH TAG, e.g., "#editorial".</li>
+    <li>Boost a term's significance, e.g., "hello^99".</li>
+    <li>Specify field, e.g., "title:...".
+        (<i>title, about, content, tags, authors</i>)</li>
+  </ul>
+</div>
 {% endblock %}

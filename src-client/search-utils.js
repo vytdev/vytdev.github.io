@@ -5,12 +5,18 @@ import config from './config.js';
 import * as util from './util.js';
 
 
+let s;    /* search.Search */
+
 /**
  * Load the search index.
  * @returns A Promise which's resolved once the index is loaded.
  */
 export async function loadSearchIndex() {
-  return util.loadScript(pageInfo.relRoot + config.INDEX_SEARCH);
+  return util.loadScript(pageInfo.relRoot + config.INDEX_SEARCH)
+    .then(v => {
+      s = new search.Search(searchIndex);
+      return v;
+    })
 }
 
 
@@ -35,36 +41,49 @@ function getFieldBiasingFactors() {
   };
 }
 
+
 /**
- * Perform a query.
+ * Makes a Query object.
  * @param text The query string.
- * @returns An array of documents, or null.
+ * @param [tokenList] Optional array to place tokens.
+ * @returns A search.Query instance.
  */
-export function query(text) {
-  const s = new search.Search(searchIndex);
+export function createQuery(text, tokenList) {
   const termsInIndex = s.index.getAllTerms();
 
-
-  const q = search.Query.parseQueryString(text, (q, t, options) => {
+  const q = search.Query.parseQueryString(text, (q, t, options, extras) => {
     q.term(t, options);
+    tokenList.push(t);
 
     /* allow partial matches */
-    const substrs = [];
-    const subOpts = {
-      weight: options.weight * 0.05,
-      presence: options.presence,
-      fields: options.fields,
-    };
+    if (extras.allowPartials) {
+      const substrs = [];
+      const subOpts = {
+        weight: options.weight * 0.05,
+        presence: search.Query.OPTION,
+        fields: options.fields,
+      };
 
-    if (subOpts.presence == search.Query.REQUIRE)
-      subOpts.presence = search.Query.OPTION;
-
-    for (const term of termsInIndex)
-      if (term.includes(t))
-        substrs.push(term);
-    q.term(substrs, subOpts);
+      for (const term of termsInIndex)
+        if (term.includes(t)) {
+          substrs.push(term);
+          tokenList.push(t);
+        }
+      q.term(substrs, subOpts);
+    }
   });
 
+  return q;
+}
+
+/**
+ * Perform a query.
+ * @param q The query string or object.
+ * @returns An array of documents, or null.
+ */
+export function query(q) {
+  if (!(q instanceof search.Query))
+    q = createQuery(q);
 
   for (const [fieldName, weight] of Object.entries(getFieldBiasingFactors()))
     s.setFieldWeight(fieldName, weight);
